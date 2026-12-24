@@ -1,0 +1,149 @@
+{
+  "info": {
+    "name": "AquaMart API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "API smoke test collection. Postman stores the HttpOnly auth cookie automatically; use a seeded administrator for admin calls."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "adminEmail", "value": "" },
+    { "key": "adminPassword", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "idempotencyKey", "value": "aquamart-test-order-001" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Register customer",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Test Customer\",\"email\":\"customer@example.test\",\"password\":\"ChangeThis123!\",\"phone\":\"+1 555 010 2222\"}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"customer@example.test\",\"password\":\"ChangeThis123!\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Public product list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Product list succeeds', () => pm.response.to.have.status(200));",
+              "const products = pm.response.json().data;",
+              "if (Array.isArray(products) && products.length) pm.collectionVariables.set('productId', products[0]._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/products?q=fish&sort=popular"
+      }
+    },
+    {
+      "name": "Invalid product id (400)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/products/not-an-object-id"
+      }
+    },
+    {
+      "name": "Admin API rejects customer (403)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/dashboard/overview"
+      }
+    },
+    {
+      "name": "Customer order history",
+      "request": { "method": "GET", "url": "{{baseUrl}}/orders/mine" }
+    },
+    {
+      "name": "Create order (stock and prices are server checked)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Order created', () => pm.expect(pm.response.code).to.be.oneOf([201, 200]));",
+              "if ([200, 201].includes(pm.response.code)) pm.collectionVariables.set('orderId', pm.response.json().data._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"items\":[{\"productId\":\"{{productId}}\",\"quantity\":1}],\"deliveryAddress\":{\"name\":\"Test Customer\",\"phone\":\"+1 555 010 2222\",\"email\":\"customer@example.test\",\"street\":\"123 Ocean Ave\",\"city\":\"Portland\",\"postalCode\":\"04101\",\"instructions\":\"Leave at door\"}}"
+        },
+        "url": "{{baseUrl}}/orders"
+      }
+    },
+    {
+      "name": "Login seeded administrator",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin login succeeds', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Admin dashboard (admin token required)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/dashboard/overview"
+      }
+    },
+    {
+      "name": "Admin update order status",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"status\":\"Confirmed\"}" },
+        "url": "{{baseUrl}}/orders/admin/{{orderId}}/status"
+      }
+    }
+  ]
+}
