@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
   const identityStatusRef = useRef("loading");
   const userRef = useRef(null);
   const requestVersionRef = useRef(0);
+  const revalidationPromiseRef = useRef(null);
   const channelRef = useRef(null);
   const fallbackRevalidationAtRef = useRef(0);
 
@@ -41,48 +42,62 @@ export function AuthProvider({ children }) {
     if (AUTH_EVENTS.has(type)) channelRef.current?.postMessage({ type });
   }, []);
 
-  const revalidateSession = useCallback(async () => {
+  const revalidateSession = useCallback((force = false) => {
+    if (!force && revalidationPromiseRef.current)
+      return revalidationPromiseRef.current;
+
     const requestVersion = ++requestVersionRef.current;
     applyIdentity("loading", null);
-    try {
-      const result = await authApi.me();
-      if (requestVersion !== requestVersionRef.current) return null;
-      if (
-        !result ||
-        typeof result !== "object" ||
-        !Object.prototype.hasOwnProperty.call(result, "user")
-      ) {
-        applyIdentity(
-          "error",
-          null,
-          "The account status response was invalid.",
-        );
-        return null;
-      }
-      const currentUser = normalizeUser(result?.user);
-      if (result?.user && !currentUser) {
-        applyIdentity(
-          "error",
-          null,
-          "The authenticated account did not include a valid user ID.",
-        );
-        return null;
-      }
-      applyIdentity(currentUser ? "authenticated" : "signed-out", currentUser);
-      return currentUser;
-    } catch (error) {
-      if (requestVersion !== requestVersionRef.current) return null;
-      if (error.status === 401) {
-        applyIdentity("signed-out", null);
-      } else {
-        applyIdentity(
-          "error",
-          null,
-          error.message || "Account status could not be verified.",
-        );
-      }
-      return null;
-    }
+    const request = Promise.resolve()
+      .then(async () => {
+        try {
+          const result = await authApi.me();
+          if (requestVersion !== requestVersionRef.current) return null;
+          if (
+            !result ||
+            typeof result !== "object" ||
+            !Object.prototype.hasOwnProperty.call(result, "user")
+          ) {
+            applyIdentity(
+              "error",
+              null,
+              "The account status response was invalid.",
+            );
+            return null;
+          }
+          const currentUser = normalizeUser(result?.user);
+          if (result?.user && !currentUser) {
+            applyIdentity(
+              "error",
+              null,
+              "The authenticated account did not include a valid user ID.",
+            );
+            return null;
+          }
+          applyIdentity(
+            currentUser ? "authenticated" : "signed-out",
+            currentUser,
+          );
+          return currentUser;
+        } catch (error) {
+          if (requestVersion !== requestVersionRef.current) return null;
+          if (error.status === 401) {
+            applyIdentity("signed-out", null);
+          } else {
+            applyIdentity(
+              "error",
+              null,
+              error.message || "Account status could not be verified.",
+            );
+          }
+          return null;
+        } finally {
+          if (revalidationPromiseRef.current === request)
+            revalidationPromiseRef.current = null;
+        }
+      });
+    revalidationPromiseRef.current = request;
+    return request;
   }, [applyIdentity]);
 
   useEffect(() => {
@@ -96,7 +111,7 @@ export function AuthProvider({ children }) {
       const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
       channelRef.current = channel;
       channel.onmessage = (event) => {
-        if (AUTH_EVENTS.has(event.data?.type)) void revalidateSession();
+        if (AUTH_EVENTS.has(event.data?.type)) void revalidateSession(true);
       };
       return () => {
         channelRef.current = null;
@@ -149,11 +164,11 @@ export function AuthProvider({ children }) {
     return currentUser;
   }, [applyIdentity, broadcast]);
 
-  const login = useCallback(
-    async (credentials) => {
+  const authenticate = useCallback(
+    async (request) => {
       setBusy(true);
       try {
-        return accept(await authApi.login(credentials));
+        return accept(await request());
       } finally {
         setBusy(false);
       }
@@ -161,16 +176,19 @@ export function AuthProvider({ children }) {
     [accept],
   );
 
+  const login = useCallback(
+    (credentials) => authenticate(() => authApi.login(credentials)),
+    [authenticate],
+  );
+
+  const loginAdmin = useCallback(
+    (credentials) => authenticate(() => authApi.adminLogin(credentials)),
+    [authenticate],
+  );
+
   const register = useCallback(
-    async (details) => {
-      setBusy(true);
-      try {
-        return accept(await authApi.register(details));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [accept],
+    (details) => authenticate(() => authApi.register(details)),
+    [authenticate],
   );
 
   const logout = useCallback(async () => {
@@ -224,6 +242,7 @@ export function AuthProvider({ children }) {
       busy,
       restoreError,
       login,
+      loginAdmin,
       register,
       logout,
       retryRestore: revalidateSession,
@@ -238,6 +257,7 @@ export function AuthProvider({ children }) {
       busy,
       restoreError,
       login,
+      loginAdmin,
       register,
       logout,
       revalidateSession,

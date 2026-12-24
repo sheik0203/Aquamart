@@ -50,15 +50,26 @@ export async function register(req, res) {
   setAccessCookie(res, payload.token);
   res.status(201).json({ data: { user: payload.user } });
 }
-export async function login(req, res) {
+async function authenticate(req, res, role) {
   const user = await User.findOne({
     email: req.body.email.toLowerCase(),
   }).select("+password");
-  if (!user || !user.active || !(await user.comparePassword(req.body.password)))
+  if (
+    !user ||
+    !user.active ||
+    !(await user.comparePassword(req.body.password)) ||
+    user.role !== role
+  )
     throw new ApiError(401, "Email or password is incorrect.");
   const payload = authPayload(user);
   setAccessCookie(res, payload.token);
   res.json({ data: { user: payload.user } });
+}
+export async function login(req, res) {
+  return authenticate(req, res, "customer");
+}
+export async function adminLogin(req, res) {
+  return authenticate(req, res, "admin");
 }
 export async function me(req, res) {
   res.json({ data: { user: req.user } });

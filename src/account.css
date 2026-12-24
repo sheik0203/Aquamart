@@ -81,6 +81,31 @@
   color: #555;
   line-height: 1.6;
 }
+.customer-admin-login {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: #555;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.customer-admin-login-link {
+  color: var(--blue);
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+.customer-admin-login-link:hover {
+  color: var(--blue-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.customer-admin-login-link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
 .account-side {
   padding: 40px 30px;
   background: #f8f8f8;
@@ -133,6 +158,110 @@
 .admin-access .text-link {
   margin: 18px auto 0;
 }
+.admin-login-page {
+  min-height: 100vh;
+  padding: 32px 18px;
+  display: grid;
+  place-items: center;
+  background: #f5f5f5;
+}
+.admin-login-card {
+  width: min(100%, 480px);
+  padding: 36px;
+  border: 1px solid #e5e5e5;
+  background: #fff;
+  box-shadow: 0 18px 48px #08080812;
+}
+.admin-login-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #080808;
+  font: 800 20px/1.1 var(--serif);
+  letter-spacing: -0.7px;
+}
+.admin-login-brand .tectra-logo-panel {
+  flex-basis: 110px;
+  width: 110px;
+  height: 38px;
+}
+.admin-login-brand small {
+  display: block;
+  margin-top: 5px;
+  color: #666;
+  font: 700 10px/1.2 "DM Sans", sans-serif;
+  letter-spacing: 1px;
+}
+.admin-login-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 30px;
+  color: #444;
+  font-size: 14px;
+  font-weight: 700;
+}
+.admin-login-card h1 {
+  margin: 10px 0;
+  color: #080808;
+  font: 800 28px/1.2 var(--serif);
+  letter-spacing: -0.8px;
+}
+.admin-login-description {
+  margin: 0;
+  color: #555;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.admin-login-status {
+  margin: 14px 0 0;
+  color: #555;
+  font-size: 14px;
+}
+.admin-login-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px solid #e0bcbc;
+  background: #fff7f7;
+  color: #7e2929;
+  font-size: 14px;
+}
+.admin-login-error button {
+  flex: 0 0 auto;
+  border: 0;
+  padding: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.admin-login-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+.admin-login-form .button {
+  width: 100%;
+}
+.admin-login-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+  color: #444;
+  font-size: 14px;
+  font-weight: 600;
+}
+.admin-login-links a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .account-actions {
   display: flex;
   gap: 9px;
@@ -172,5 +301,14 @@
   }
   .account-notice {
     margin-inline: auto;
+  }
+  .admin-login-card {
+    padding: 27px 22px;
+  }
+  .admin-login-card h1 {
+    font-size: 25px;
+  }
+  .admin-login-label {
+    margin-top: 25px;
   }
 }

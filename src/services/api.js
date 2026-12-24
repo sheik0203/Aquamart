@@ -29,6 +29,7 @@ const data = (request) => request.then((response) => response.data);
 export const authApi = {
   register: (payload) => data(api.post("/auth/register", payload)),
   login: (payload) => data(api.post("/auth/login", payload)),
+  adminLogin: (payload) => data(api.post("/auth/admin/login", payload)),
   me: () => data(api.get("/auth/me")),
   logout: () => data(api.post("/auth/logout")),
 };

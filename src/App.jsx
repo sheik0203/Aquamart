@@ -26,6 +26,7 @@ import {
   Heart,
   LayoutDashboard,
   Leaf,
+  LogOut,
   MapPin,
   Menu,
   Minus,
@@ -404,7 +405,7 @@ function Header() {
           </Link>
           <Link
             className="account-link"
-            to="/account"
+            to="/login"
             aria-label={user ? `Account: ${user.name}` : "Sign in or register"}
           >
             <Users size={18} />
@@ -1734,7 +1735,7 @@ export function Checkout({ onCreateOrder }) {
             your own order history.
           </p>
           <Link
-            to="/account?return=/checkout"
+            to="/login?return=%2Fcheckout"
             className="button button-primary"
           >
             Sign in or create an account <ArrowRight size={16} />
@@ -2517,7 +2518,7 @@ function MyOrders({ orders, orderState, setOrders }) {
           </span>
           <h2>Sign in to see your orders.</h2>
           <p>Your order history is private to your account.</p>
-          <Link className="button button-primary" to="/account">
+          <Link className="button button-primary" to="/login">
             Sign in or register
           </Link>
         </div>
@@ -2660,7 +2661,6 @@ function AccountPage() {
   const navigate = useNavigate();
   const [locationSearch] = useSearchParams();
   const returnTo = locationSearch.get("return");
-  const adminFlow = returnTo?.startsWith("/admin") === true;
   const [mode, setMode] = useState("login");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -2672,28 +2672,19 @@ function AccountPage() {
       new FormData(event.currentTarget).entries(),
     );
     try {
-      const nextUser =
-        mode === "login"
-          ? await login({ email: values.email, password: values.password })
-          : await register({
-              name: values.name,
-              email: values.email,
-              password: values.password,
-              phone: values.phone,
-            });
-      const safeReturn =
-        returnTo?.startsWith("/") && !returnTo.startsWith("//")
-          ? returnTo
-          : null;
-      navigate(
-        safeReturn &&
-          (!safeReturn.startsWith("/admin") || nextUser.role === "admin")
-          ? safeReturn
-          : nextUser.role === "admin"
-            ? "/admin"
-            : "/my-orders",
-        { replace: true },
-      );
+      if (mode === "login") {
+        await login({ email: values.email, password: values.password });
+      } else {
+        await register({
+          name: values.name,
+          email: values.email,
+          password: values.password,
+          phone: values.phone,
+        });
+      }
+      navigate(returnTo === "/checkout" ? "/checkout" : "/", {
+        replace: true,
+      });
     } catch (requestError) {
       const fieldErrors = Array.isArray(requestError.details)
         ? requestError.details.map(
@@ -2705,9 +2696,8 @@ function AccountPage() {
       );
     }
   };
-  useEffect(() => {
-    if (adminFlow) setMode("login");
-  }, [adminFlow]);
+  if (!loading && user?.role === "admin")
+    return <Navigate to="/admin" replace />;
   return (
     <>
       <Header />
@@ -2747,12 +2737,6 @@ function AccountPage() {
                 <p>
                   Signed in as {user.email} · {user.role}
                 </p>
-                {adminFlow && user.role !== "admin" && (
-                  <p className="form-error" role="alert">
-                    This account does not have administrator access. Sign out to
-                    use the seeded admin account.
-                  </p>
-                )}
                 <div className="account-actions">
                   <Link
                     className="button button-primary"
@@ -2778,21 +2762,15 @@ function AccountPage() {
             ) : (
               <>
                 <span className="eyebrow">
-                  {adminFlow ? "ADMINISTRATOR ACCESS" : "YOUR AQUAMART ACCOUNT"}
+                  YOUR AQUAMART ACCOUNT
                 </span>
                 <h1>
-                  {adminFlow
-                    ? "Administrator sign in."
-                    : mode === "login"
-                      ? "Welcome back."
-                      : "Come on in."}
+                  {mode === "login" ? "Welcome back." : "Come on in."}
                 </h1>
                 <p>
-                  {adminFlow
-                    ? "Sign in with the seeded administrator account to open the management workspace."
-                    : mode === "login"
-                      ? "Sign in to place an order and follow your deliveries."
-                      : "Create an account to keep your orders in one place."}
+                  {mode === "login"
+                    ? "Sign in to place an order and follow your deliveries."
+                    : "Create an account to keep your orders in one place."}
                 </p>
                 <div className="account-tabs">
                   <button
@@ -2804,20 +2782,18 @@ function AccountPage() {
                   >
                     Sign in
                   </button>
-                  {!adminFlow && (
-                    <button
-                      className={mode === "register" ? "selected" : ""}
-                      onClick={() => {
-                        setMode("register");
-                        setError("");
-                      }}
-                    >
-                      Create account
-                    </button>
-                  )}
+                  <button
+                    className={mode === "register" ? "selected" : ""}
+                    onClick={() => {
+                      setMode("register");
+                      setError("");
+                    }}
+                  >
+                    Create account
+                  </button>
                 </div>
                 <form className="account-form" onSubmit={submit}>
-                  {mode === "register" && !adminFlow && (
+                  {mode === "register" && (
                     <>
                       <label className="field">
                         Full name
@@ -2887,6 +2863,17 @@ function AccountPage() {
                     browser storage.
                   </small>
                 </form>
+                {mode === "login" && (
+                  <p className="customer-admin-login">
+                    Are you an administrator?{" "}
+                    <Link
+                      className="customer-admin-login-link"
+                      to="/admin/login"
+                    >
+                      Admin Login
+                    </Link>
+                  </p>
+                )}
               </>
             )}
           </section>
@@ -2913,8 +2900,148 @@ function AccountPage() {
   );
 }
 
+function AccountRedirect() {
+  const [locationSearch] = useSearchParams();
+  const returnTo = locationSearch.get("return");
+  if (returnTo?.startsWith("/admin")) {
+    return (
+      <Navigate
+        to={`/admin/login?return=${encodeURIComponent(returnTo)}`}
+        replace
+      />
+    );
+  }
+  return (
+    <Navigate
+      to={returnTo === "/checkout" ? "/login?return=%2Fcheckout" : "/login"}
+      replace
+    />
+  );
+}
+
+function AdminLoginPage() {
+  const { user, loading, busy, restoreError, retryRestore, loginAdmin } =
+    useAuth();
+  const navigate = useNavigate();
+  const [locationSearch] = useSearchParams();
+  const returnTo = locationSearch.get("return");
+  const adminDestination = [
+    "/admin",
+    "/admin/products",
+    "/admin/orders",
+  ].includes(returnTo)
+    ? returnTo
+    : "/admin";
+  const [error, setError] = useState("");
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    const values = Object.fromEntries(
+      new FormData(event.currentTarget).entries(),
+    );
+    try {
+      const authenticatedUser = await loginAdmin({
+        email: values.email,
+        password: values.password,
+      });
+      if (authenticatedUser.role !== "admin") {
+        throw new Error("This account does not have administrator access.");
+      }
+      navigate(adminDestination, { replace: true });
+    } catch (requestError) {
+      setError(requestError.message || "Could not sign in.");
+    }
+  };
+
+  if (!loading && user?.role === "admin")
+    return <Navigate to={adminDestination} replace />;
+
+  return (
+    <main className="admin-login-page">
+      <section className="admin-login-card">
+        <Link className="admin-login-brand" to="/" aria-label="AquaMart home">
+          <span className="tectra-logo-panel" aria-label="Tectra Technologies">
+            <img
+              className="tectra-logo"
+              src="/assets/tectra-logo-footer.webp"
+              alt="Tectra Technologies"
+            />
+          </span>
+          <span>
+            AquaMart
+            <small>MANAGEMENT PORTAL</small>
+          </span>
+        </Link>
+        <div className="admin-login-label">
+          <ShieldCheck size={17} />
+          Administrator access
+        </div>
+        <h1>Sign in to your workspace</h1>
+        <p className="admin-login-description">
+          Use your administrator account to manage the AquaMart marketplace.
+          Admin accounts are created by the system administrator.
+        </p>
+        {loading && (
+          <p className="admin-login-status" role="status">
+            Checking your current session…
+          </p>
+        )}
+        {restoreError && (
+          <div className="admin-login-error" role="alert">
+            <span>Could not verify the current session: {restoreError}</span>
+            <button type="button" onClick={() => void retryRestore()}>
+              Retry
+            </button>
+          </div>
+        )}
+        <form className="admin-login-form" onSubmit={submit}>
+          <label className="field">
+            Administrator email
+            <input
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+            />
+          </label>
+          <label className="field">
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              minLength="8"
+              maxLength="128"
+              required
+            />
+          </label>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            className="button button-primary"
+            type="submit"
+            disabled={busy}
+          >
+            {busy ? "Verifying access…" : "Sign in to admin"}
+            <ArrowRight size={16} />
+          </button>
+        </form>
+        <div className="admin-login-links">
+          <Link to="/login">Customer sign in</Link>
+          <Link to="/">Back to storefront</Link>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 function AdminShell({ children }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
   if (!user || user.role !== "admin")
     return (
@@ -2932,7 +3059,7 @@ function AdminShell({ children }) {
             </p>
             <Link
               className="button button-primary"
-              to={`/account?return=${encodeURIComponent(location.pathname)}`}
+              to={`/admin/login?return=${encodeURIComponent(location.pathname)}`}
             >
               Administrator sign in <ArrowRight size={16} />
             </Link>
@@ -2987,9 +3114,22 @@ function AdminShell({ children }) {
             </span>
             <b>Marketplace overview</b>
           </div>
-          <Link to="/" className="button button-outline button-small">
-            View storefront <ArrowUpRight size={14} />
-          </Link>
+          <div className="admin-topbar-actions">
+            <button
+              type="button"
+              className="button button-outline button-small"
+              onClick={() => {
+                void logout().then(() =>
+                  navigate("/admin/login", { replace: true }),
+                );
+              }}
+            >
+              <LogOut size={14} /> Sign out
+            </button>
+            <Link to="/" className="button button-outline button-small">
+              View storefront <ArrowUpRight size={14} />
+            </Link>
+          </div>
         </header>
         <div className="admin-content">{children}</div>
       </main>
@@ -3851,7 +3991,9 @@ function RoutedApp({
           </>
         }
       />
-      <Route path="/account" element={<AccountPage />} />
+      <Route path="/login" element={<AccountPage />} />
+      <Route path="/account" element={<AccountRedirect />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route element={<RequireAdmin />}>
         <Route
           path="/admin"
@@ -3902,7 +4044,7 @@ function RoutedApp({
   );
 }
 function RequireAdmin() {
-  const { user, loading, restoreError } = useAuth();
+  const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -3923,33 +4065,10 @@ function RequireAdmin() {
     );
   }
   if (!user || user.role !== "admin") {
-    if (restoreError) {
-      return (
-        <>
-          <Header />
-          <PageShell>
-            <div className="empty-state catalog-error" role="alert">
-              <span className="empty-icon">
-                <ShieldCheck size={28} />
-              </span>
-              <h2>Administrator access could not be verified.</h2>
-              <p>{restoreError}</p>
-              <Link
-                className="button button-primary"
-                to="/account?return=%2Fadmin"
-              >
-                Retry sign in
-              </Link>
-            </div>
-          </PageShell>
-          <Footer />
-        </>
-      );
-    }
     const returnTo = `${location.pathname}${location.search}`;
     return (
       <Navigate
-        to={`/account?return=${encodeURIComponent(returnTo)}`}
+        to={`/admin/login?return=${encodeURIComponent(returnTo)}`}
         replace
       />
     );

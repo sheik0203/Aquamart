@@ -2283,10 +2283,20 @@ img {
   justify-content: space-between;
   padding: 0 35px;
 }
-.admin-topbar > div {
+.admin-topbar > div:not(.admin-topbar-actions) {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-topbar-actions > .button {
+  white-space: nowrap;
 }
 .admin-breadcrumb {
   display: flex;
@@ -3662,9 +3672,17 @@ img {
     min-height: 56px;
     height: auto;
     padding: 0 14px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .admin-topbar > .button {
-    font-size: 14px;
+  .admin-topbar-actions {
+    gap: 5px;
+  }
+  .admin-topbar-actions > .button {
+    min-height: 36px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 12px;
   }
   .admin-content {
     padding: 21px 13px 35px;

@@ -21,7 +21,7 @@ Do not commit `.env` or use `VITE_` for server secrets. `.env.example` has empty
 
 ## Security and payment configuration
 
-- JWT auth uses an HttpOnly, SameSite=Strict cookie. User roles are loaded from MongoDB by middleware. Payment and order routes require customer role; admin order endpoints require admin role.
+- JWT auth uses an HttpOnly, SameSite=Strict cookie. Customer registration always creates a customer account; only system-created administrator accounts can use the admin login endpoint. User roles are loaded from MongoDB by middleware. Payment and order routes require customer role; admin order endpoints require admin role.
 - `RAZORPAY_KEY_ID` is public checkout configuration and is returned only to an authenticated owner initiating payment. `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` are never returned or logged.
 - Missing Key ID/Secret causes order placement/payment setup to return a safe 503 configuration message instead of creating an order that cannot be paid.
 - The backend converts server-calculated INR order totals to integer paise. It ignores client prices, totals and currency.
@@ -45,7 +45,7 @@ Payment states: legacy `unpaid`, setup `CREATING`, and canonical `PENDING`, `PAI
 
 All paths are under `/api`:
 
-- Auth: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`.
+- Auth: `POST /auth/register`, customer `POST /auth/login`, administrator `POST /auth/admin/login`, `GET /auth/me`, `POST /auth/logout`.
 - Catalog: `GET /categories`, `GET /products`, `GET /products/:id`; product mutations require admin.
 - Orders: customer `POST /orders/quote`, `POST /orders` (`Idempotency-Key` required), `GET /orders/mine`, `GET /orders/:id`, `GET /orders/reference/:reference`, `PATCH /orders/:id/cancel`.
 - Admin: `GET /orders/admin/all`, `GET /orders/admin/reference/:reference`, `PATCH /orders/admin/:id/status`, `GET /admin/dashboard/overview`.

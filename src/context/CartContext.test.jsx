@@ -7,6 +7,7 @@ import { CartProvider, useCart } from "./CartContext";
 
 const userA = { id: "user-a", name: "User A", role: "customer" };
 const userB = { id: "user-b", name: "User B", role: "customer" };
+const adminUser = { id: "admin-user", name: "Admin", role: "admin" };
 const product = (id, name = id) => ({
   id,
   name,
@@ -66,6 +67,7 @@ let broadcastChannelDescriptor;
 let documentDescriptor;
 let meMock;
 let loginMock;
+let adminLoginMock;
 
 function Probe({ capture }) {
   const auth = useAuth();
@@ -145,6 +147,9 @@ beforeEach(() => {
   loginMock = vi.spyOn(authApi, "login").mockImplementation(async ({ account }) => ({
     user: account === "A" ? userA : userB,
   }));
+  adminLoginMock = vi
+    .spyOn(authApi, "adminLogin")
+    .mockResolvedValue({ user: adminUser });
   vi.spyOn(authApi, "logout").mockResolvedValue({});
 });
 
@@ -178,6 +183,66 @@ afterEach(async () => {
 });
 
 describe("user-specific cart persistence", () => {
+  it("coalesces overlapping session status checks", async () => {
+    let resolveSession;
+    meMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSession = resolve;
+        }),
+    );
+    await mountApp();
+    expect(meMock).toHaveBeenCalledOnce();
+
+    let retry;
+    await act(async () => {
+      retry = current.auth.retryRestore();
+      await Promise.resolve();
+    });
+    expect(meMock).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      resolveSession({ user: null });
+      await retry;
+    });
+    expect(current.auth.identityStatus).toBe("signed-out");
+  });
+
+  it("surfaces a throttled session check without retrying automatically", async () => {
+    meMock.mockRejectedValue(
+      Object.assign(new Error("Too many account status checks."), {
+        status: 429,
+      }),
+    );
+
+    await mountApp();
+
+    expect(current.auth.identityStatus).toBe("error");
+    expect(current.auth.restoreError).toBe("Too many account status checks.");
+    expect(meMock).toHaveBeenCalledOnce();
+  });
+
+  it("uses the admin login API and can log out an administrator", async () => {
+    await mountApp();
+
+    await act(async () =>
+      current.auth.loginAdmin({
+        email: "admin@example.test",
+        password: "admin-password",
+      }),
+    );
+
+    expect(adminLoginMock).toHaveBeenCalledOnce();
+    expect(loginMock).not.toHaveBeenCalled();
+    expect(current.auth.user).toEqual(adminUser);
+    expect(current.auth.identityStatus).toBe("authenticated");
+
+    await act(async () => current.auth.logout());
+
+    expect(current.auth.user).toBeNull();
+    expect(current.auth.identityStatus).toBe("signed-out");
+  });
+
   it("isolates accounts across logout, login, and refresh", async () => {
     await mountApp();
     await act(async () => current.auth.login({ account: "A" }));
@@ -269,7 +334,7 @@ describe("user-specific cart persistence", () => {
 
     let retry;
     await act(async () => {
-      retry = current.auth.retryRestore();
+      retry = current.auth.retryRestore(true);
       await Promise.resolve();
     });
     expect(resolveMe).toHaveLength(2);
